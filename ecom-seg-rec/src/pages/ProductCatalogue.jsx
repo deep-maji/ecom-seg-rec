@@ -3,29 +3,35 @@ import { useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "bootstrap/dist/js/bootstrap.bundle.min.js";
-import { useCart } from "../contexts/CartContext.jsx";
+import { useCart } from "../contexts/cartContext.js";
 import BootstrapAlert from "../components/BootstrapAlert.jsx";
+import QuantitySelector from "../components/QuantitySelector.jsx";
 import { formatBrl, formatInr } from "./priceUtils.js";
 
 export default function ProductCatalogue({
-  searchTerm,
   selectedCategory,
   setSelectedCategory,
 }) {
   const { isLoaded, isSignedIn, userId } = useAuth();
   const navigate = useNavigate();
-  const { addToCart } = useCart(); // Use global CartContext
+  const { addToCart, cart, updateQuantity, removeFromCart } = useCart();
 
-  console.log("User Signed In:", isSignedIn, "User ID:", userId);
   const [recsProducts, setRecsProducts] = useState([]);
+  const [completedRequest, setCompletedRequest] = useState(null);
+  const [retryCount, setRetryCount] = useState(0);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [notice, setNotice] = useState(null);
   const closeNotice = useCallback(() => setNotice(null), []);
+  const clerkUserId = isSignedIn && userId ? userId : "guest";
+  const loading =
+    !isLoaded ||
+    completedRequest?.userId !== clerkUserId ||
+    completedRequest?.attempt !== retryCount;
 
   useEffect(() => {
     // Wait until Clerk finishes checking authentication
     if (!isLoaded) return;
-
-    const clerkUserId = isSignedIn && userId ? userId : "guest";
 
     const controller = new AbortController();
 
@@ -55,9 +61,17 @@ export default function ProductCatalogue({
         }));
 
         setRecsProducts(products);
+        setLoadError("");
       } catch (error) {
         if (error.name !== "AbortError") {
           console.error("Unable to load recommendations:", error);
+          setLoadError(
+            "We couldn't load recommendations. Please check your connection and try again.",
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setCompletedRequest({ userId: clerkUserId, attempt: retryCount });
         }
       }
     };
@@ -65,7 +79,12 @@ export default function ProductCatalogue({
     fetchRecommendations();
 
     return () => controller.abort();
-  }, [isLoaded, isSignedIn, userId]);
+  }, [isLoaded, isSignedIn, userId, clerkUserId, retryCount]);
+
+  const retryRecommendations = () => {
+    setLoadError("");
+    setRetryCount((count) => count + 1);
+  };
 
   // Add to Cart or Add to Bag.
   const handleAddToCart = (product) => {
@@ -97,6 +116,39 @@ export default function ProductCatalogue({
       .includes(searchTerm.toLowerCase());
     return matchCategory && matchSearch;
   });
+  const cartItemsByProductId = new Map(
+    cart.map((item) => [item.product_id, item]),
+  );
+
+  if (loading) {
+    return (
+      <div className="bg-light min-vh-100 d-flex flex-column justify-content-center align-items-center">
+        <div className="spinner-border text-primary mb-3" role="status">
+          <span className="visually-hidden">Loading...</span>
+        </div>
+        <p className="text-muted fw-medium" aria-live="polite">
+          Loading recommendations...
+        </p>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="bg-light min-vh-100 d-flex justify-content-center align-items-center p-3">
+        <div className="alert alert-danger shadow-sm mb-0" role="alert">
+          <p className="mb-3">{loadError}</p>
+          <button
+            type="button"
+            className="btn btn-outline-danger"
+            onClick={retryRecommendations}
+          >
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ backgroundColor: "#f1f3f6", minHeight: "100vh" }}>
@@ -235,6 +287,17 @@ export default function ProductCatalogue({
 
       {/* Product Section */}
       <div className="container pb-5">
+        <div className="d-flex justify-content-end mb-3">
+          <input
+            className="form-control"
+            type="search"
+            placeholder="Search products..."
+            aria-label="Search products"
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            style={{ maxWidth: "360px" }}
+          />
+        </div>
         <div className="d-flex justify-content-between align-items-center mb-3">
           <h4 className="fw-bold m-0">
             {selectedCategory === "All"
@@ -301,13 +364,33 @@ export default function ProductCatalogue({
                     </h5>
 
                     {/* Add to Cart Button */}
-                    <button
-                      className="btn btn-warning w-100 mt-auto fw-bold"
-                      style={{ borderRadius: "2px" }}
-                      onClick={() => handleAddToCart(product)}
-                    >
-                      Add to Cart
-                    </button>
+                    {cartItemsByProductId.has(product.id) ? (
+                      <div className="d-flex align-items-center gap-2">
+                        <QuantitySelector
+                          label={product.name}
+                          value={cartItemsByProductId.get(product.id).quantity}
+                          onChange={(quantity) =>
+                            updateQuantity(product.id, quantity)
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-outline-danger btn-sm"
+                          aria-label={`Remove ${product.name} from cart`}
+                          onClick={() => removeFromCart(product.id)}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        className="btn btn-warning w-100 mt-auto fw-bold"
+                        style={{ borderRadius: "2px" }}
+                        onClick={() => handleAddToCart(product)}
+                      >
+                        Add to Cart
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -315,7 +398,7 @@ export default function ProductCatalogue({
           ) : (
             <div className="col-12 text-center py-5 bg-white shadow-sm rounded-1">
               <h5 className="text-muted">
-                No products found in this category.
+                No products found. Try a different search or category.
               </h5>
             </div>
           )}

@@ -11,7 +11,7 @@ import {
   Star,
   Clock,
 } from "lucide-react";
-import { useCart } from "../contexts/CartContext.jsx";
+import { useCart } from "../contexts/cartContext.js";
 import BootstrapAlert from "../components/BootstrapAlert.jsx";
 import { formatBrl, formatInr } from "./priceUtils.js";
 

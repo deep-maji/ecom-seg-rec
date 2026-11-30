@@ -3,17 +3,14 @@ import { Show, UserButton, useAuth } from "@clerk/react";
 import { useEffect, useState } from "react";
 
 export default function Navbar({
-  searchTerm,
-  setSearchTerm,
   setSelectedCategory,
   cart = [],
 }) {
   const { isLoaded, isSignedIn, userId } = useAuth();
-  const [segmentName, setSegmentName] = useState("");
+  const [segment, setSegment] = useState(null);
 
   useEffect(() => {
     if (!isLoaded || !isSignedIn || !userId) {
-      setSegmentName("");
       return;
     }
 
@@ -41,11 +38,15 @@ export default function Navbar({
           "Recent Budget Shoppers": "Silver Shopper",
         };
 
-        setSegmentName(segmentMapping[profile.segment_name] || "");
+        if (!controller.signal.aborted) {
+          setSegment({
+            userId,
+            name: segmentMapping[profile.segment_name] || "",
+          });
+        }
       } catch (error) {
         if (error.name !== "AbortError") {
           console.error("Unable to load customer segment:", error);
-          setSegmentName("");
         }
       }
     };
@@ -54,6 +55,9 @@ export default function Navbar({
 
     return () => controller.abort();
   }, [isLoaded, isSignedIn, userId]);
+
+  const segmentName =
+    isLoaded && isSignedIn && segment?.userId === userId ? segment.name : "";
 
   return (
     <nav
@@ -67,7 +71,7 @@ export default function Navbar({
           className="navbar-brand fw-bold text-white fs-3 text-decoration-none"
           onClick={() => setSelectedCategory("All")}
         >
-          ShopHub
+          Shop
         </Link>
 
         <button
@@ -87,23 +91,8 @@ export default function Navbar({
 
         {/* All Navigation Content */}
         <div className="collapse navbar-collapse" id="mainNavbar">
-          {/* Search */}
-          <form
-            className="d-flex flex-grow-1 mx-lg-4 my-3 my-lg-0"
-            onSubmit={(e) => e.preventDefault()}
-          >
-            <input
-              className="form-control px-3 border-0 shadow-none"
-              type="search"
-              placeholder="Search products, brands and more..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              style={{ borderRadius: "4px" }}
-            />
-          </form>
-
           {/* Navigation Actions */}
-          <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 gap-lg-3 pb-3 pb-lg-0">
+          <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 gap-lg-3 pb-3 pb-lg-0 ms-lg-auto">
             <Link
               to="/allproducts"
               onClick={() => setSelectedCategory("All")}

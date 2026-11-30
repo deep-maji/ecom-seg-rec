@@ -1,14 +1,16 @@
 import { Link } from "react-router-dom";
 import { useAuth, useUser } from "@clerk/react";
 import { useCallback, useState } from "react";
-import { useCart } from "../contexts/CartContext.jsx";
+import { useCart } from "../contexts/cartContext.js";
 import BootstrapAlert from "../components/BootstrapAlert.jsx";
+import QuantitySelector from "../components/QuantitySelector.jsx";
 import { formatBrl, formatInr } from "./priceUtils.js";
 
 export default function Cart() {
   const { isSignedIn, userId } = useAuth();
   const { user } = useUser();
-  const { cart, removeFromCart, clearCart } = useCart();
+  const { cart, updateQuantity, removeFromCart, clearCart, totalItems } =
+    useCart();
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [notice, setNotice] = useState(null);
   const closeNotice = useCallback(() => setNotice(null), []);
@@ -110,8 +112,8 @@ export default function Cart() {
                 <div className="card-body p-0">
                   {cart.map((item, index) => (
                     <div
-                      key={index}
-                      className="d-flex align-items-center p-3 border-bottom"
+                      key={item.product_id || index}
+                      className="d-flex flex-column flex-sm-row align-items-sm-center gap-3 p-3 border-bottom"
                     >
                       <img
                         src={item.image_url}
@@ -135,17 +137,26 @@ export default function Cart() {
                           <span className="text-muted fs-6">
                             ({formatInr(item.price)})
                           </span>{" "}
-                          <span className="text-muted fs-6">
-                            x {item.quantity}
-                          </span>
                         </h5>
                       </div>
-                      <button
-                        className="btn btn-outline-danger fw-bold rounded-1"
-                        onClick={() => handleRemoveFromCart(item.product_id)}
-                      >
-                        Remove
-                      </button>
+                      <div className="d-flex align-items-center gap-3">
+                        <QuantitySelector
+                          label={item.display_name}
+                          value={item.quantity}
+                          onChange={(quantity) =>
+                            updateQuantity(item.product_id, quantity)
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-outline-danger fw-bold rounded-1"
+                          onClick={() =>
+                            handleRemoveFromCart(item.product_id)
+                          }
+                        >
+                          Remove
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -164,7 +175,7 @@ export default function Cart() {
               </h5>
 
               <div className="d-flex justify-content-between mb-3">
-                <span>Price ({cart.length} items)</span>
+                <span>Price ({totalItems} items)</span>
                 <span>
                   {formatBrl(totalPrice)} ({formatInr(totalPrice)})
                 </span>

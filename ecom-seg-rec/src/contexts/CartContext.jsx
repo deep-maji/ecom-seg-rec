@@ -1,6 +1,5 @@
-import { createContext, useContext, useState, useEffect } from "react";
-
-const CartContext = createContext();
+import { useState, useEffect } from "react";
+import { CartContext } from "./cartContext.js";
 
 export function CartProvider({ children }) {
   const [cart, setCart] = useState(() => {
@@ -74,5 +73,3 @@ export function CartProvider({ children }) {
     </CartContext.Provider>
   );
 }
-
-export const useCart = () => useContext(CartContext);

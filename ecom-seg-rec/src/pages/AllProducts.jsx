@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@clerk/react";
 import { useNavigate } from "react-router-dom";
 import { Search, ShoppingCart, Star } from "lucide-react";
-import { useCart } from "../contexts/CartContext.jsx";
+import QuantitySelector from "../components/QuantitySelector.jsx";
+import { useCart } from "../contexts/cartContext.js";
 import { formatBrl, formatInr } from "./priceUtils.js";
 
 export default function AllProducts() {
   const { isSignedIn } = useAuth();
   const navigate = useNavigate();
-  const { addToCart } = useCart();
+  const { addToCart, cart, updateQuantity, removeFromCart } = useCart();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -54,6 +55,10 @@ export default function AllProducts() {
 
     return matchesCategory && matchesSearch;
   });
+
+  const cartItemsByProductId = new Map(
+    cart.map((item) => [item.product_id, item]),
+  );
 
   const handleAddToCart = (product) => {
     if (!isSignedIn) {
@@ -178,13 +183,38 @@ export default function AllProducts() {
                       </span>
                     </div>
 
-                    <button
-                      type="button"
-                      className="btn btn-dark w-100 d-inline-flex align-items-center justify-content-center gap-2 fw-semibold"
-                      onClick={() => handleAddToCart(product)}
-                    >
-                      <ShoppingCart size={16} /> Add to Cart
-                    </button>
+                    {cartItemsByProductId.has(product.product_id) ? (
+                      <div className="d-flex align-items-center gap-2">
+                        <QuantitySelector
+                          label={product.display_name}
+                          value={
+                            cartItemsByProductId.get(product.product_id)
+                              .quantity
+                          }
+                          onChange={(quantity) =>
+                            updateQuantity(product.product_id, quantity)
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-outline-danger btn-sm"
+                          aria-label={`Remove ${product.display_name} from cart`}
+                          onClick={() =>
+                            removeFromCart(product.product_id)
+                          }
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-dark w-100 d-inline-flex align-items-center justify-content-center gap-2 fw-semibold"
+                        onClick={() => handleAddToCart(product)}
+                      >
+                        <ShoppingCart size={16} /> Add to Cart
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

@@ -3,7 +3,6 @@ import {
   BrowserRouter,
   Routes,
   Route,
-  Navigate,
   useLocation,
 } from "react-router-dom";
 import "bootstrap/dist/css/bootstrap.min.css";
@@ -16,12 +15,11 @@ import SignInPage from "./pages/SignInPage";
 import SignUpPage from "./pages/SignUpPage";
 import OrderHistory from "./pages/OrderHistory";
 import AllProducts from "./pages/AllProducts";
-import { useCart } from "./contexts/CartContext.jsx";
+import { useCart } from "./contexts/cartContext.js";
 
 function AppContent() {
   const location = useLocation();
 
-  const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
 
   const { cart } = useCart();
@@ -33,8 +31,6 @@ function AppContent() {
     <>
       {!hideNavbar && (
         <Navbar
-          searchTerm={searchTerm}
-          setSearchTerm={setSearchTerm}
           setSelectedCategory={setSelectedCategory}
           cart={cart}
         />
@@ -45,7 +41,6 @@ function AppContent() {
           path="/"
           element={
             <ProductCatalogue
-              searchTerm={searchTerm}
               selectedCategory={selectedCategory}
               setSelectedCategory={setSelectedCategory}
             />
